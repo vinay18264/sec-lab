@@ -3,32 +3,115 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Security Lab Notes</title>
+  <title>Lab Notes</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
     code, pre { background: #f4f4f5; padding: 0.15rem 0.35rem; border-radius: 4px; }
     pre { padding: 0.75rem; overflow-x: auto; }
     details { border: 1px solid #d4d4d8; border-radius: 6px; padding: 0.75rem 1rem; margin: 1rem 0; }
     summary { font-weight: 700; cursor: pointer; }
+    h3 { margin: 1rem 0 0.35rem; font-size: 1rem; }
+    ol { margin: 0.25rem 0 0.75rem; padding-left: 1.35rem; }
   </style>
 </head>
 <body>
-  <h1>Security Lab</h1>
-  <p>Start services: <code>sudo systemctl start apache2 mariadb</code></p>
+  <h1>Practical Notes (Exps 1, 2, 3, 4, 5, 7, 8)</h1>
 
   <details open>
-    <summary>Experiment 1: DVWA (Low)</summary>
-    <p>URL: <code>http://127.0.0.1/DVWA</code> | Login: <code>admin</code> / <code>password</code></p>
-    <ul>
-      <li><strong>SQLi:</strong> <code>1</code> then <code>1' OR '1'='1</code></li>
-      <li><strong>Reflected XSS:</strong> <code>&lt;script&gt;alert('XSS')&lt;/script&gt;</code></li>
-      <li><strong>Stored XSS:</strong> <code>&lt;script&gt;alert('stored xss')&lt;/script&gt;</code> (clear guestbook after)</li>
-      <li><strong>Command Injection:</strong> <code>127.0.0.1 &amp;&amp; whoami</code></li>
-      <li><strong>LFI:</strong> <code>?page=/etc/passwd</code></li>
-      <li><strong>Blind SQLi:</strong> <code>1' AND 1=1#</code> vs <code>1' AND 1=2#</code></li>
-    </ul>
+    <summary>Experiment 1: DVWA (Low Security)</summary>
+    <h3>Setup</h3>
+    <ol>
+      <li>Run <code>sudo systemctl start apache2 mariadb</code>.</li>
+      <li>Open <code>http://127.0.0.1/DVWA</code> -&gt; login <code>admin</code> / <code>password</code>.</li>
+      <li>If DB is missing/dirty: <code>http://127.0.0.1/DVWA/setup.php</code> -&gt; <strong>Create / Reset Database</strong>.</li>
+      <li><strong>DVWA Security</strong> -&gt; <strong>Low</strong> -&gt; <strong>Submit</strong>.</li>
+    </ol>
+    <h3>Modules</h3>
+    <ol>
+      <li><strong>SQLi:</strong> <code>1</code> then <code>1' OR '1'='1</code> (or <code>1' OR 1=1 #</code>) -&gt; prepared statements.</li>
+      <li><strong>Reflected XSS:</strong> <code>&lt;script&gt;alert('XSS')&lt;/script&gt;</code> -&gt; output encoding + CSP.</li>
+      <li><strong>Stored XSS:</strong> Guestbook message <code>&lt;script&gt;alert('stored xss')&lt;/script&gt;</code> (remove <code>maxlength</code> in DevTools if clipped) -&gt; reload -&gt; <strong>Clear Guestbook</strong>.</li>
+      <li><strong>Command Injection:</strong> <code>127.0.0.1</code> then <code>127.0.0.1 &amp;&amp; whoami</code> -&gt; avoid shell calls + IP allowlist.</li>
+      <li><strong>LFI:</strong> change <code>?page=file1.php</code> to <code>?page=/etc/passwd</code> -&gt; filename allowlist.</li>
+      <li><strong>File Upload:</strong> upload <code>shell.php</code> with <code>&lt;?php echo "&lt;h1&gt;File upload successfully&lt;/h1&gt;"; ?&gt;</code> -&gt; open <code>/DVWA/hackable/uploads/shell.php</code>.</li>
+      <li><strong>Brute Force:</strong> wrong passwords (no lockout), then <code>admin</code> / <code>password</code> -&gt; rate limit + MFA.</li>
+      <li><strong>CSRF:</strong> change password (no token), then set back to <code>password</code> -&gt; CSRF token + <code>SameSite</code>.</li>
+      <li><strong>Weak Session IDs:</strong> <code>F12</code> -&gt; Storage -&gt; Cookies -&gt; click <strong>Generate</strong> -&gt; sequential <code>dvwaSession</code> -&gt; CSPRNG + <code>HttpOnly</code>/<code>Secure</code>/<code>SameSite</code>.</li>
+      <li><strong>Blind SQLi:</strong> <code>1' AND 1=1#</code> (<code>exists</code>) vs <code>1' AND 1=2#</code> (<code>MISSING</code>).</li>
+      <li><strong>Authorisation Bypass:</strong> click <strong>Update</strong>, change URL <code>id</code> (e.g. <code>5</code> -&gt; <code>1</code>) -&gt; check session ownership server-side.</li>
+    </ol>
   </details>
 
-  <!-- Copy a <details> block for Experiment 2, 3, ... -->
+  <details>
+    <summary>Experiment 2: Threat Modeling with STRIDE</summary>
+    <ol>
+      <li>Pick target app (e.g. login + profile + file upload web app).</li>
+      <li>Draw a 4-part DFD: External Entity (User), Process (Web App), Data Store (DB), Data Flow (HTTPS/SQL), plus Trust Boundaries.</li>
+      <li>Map one threat + mitigation per letter:
+        <strong>S</strong>poofing (credential stuffing -&gt; MFA),
+        <strong>T</strong>ampering (modified price/ID -&gt; server-side validation + HMAC),
+        <strong>R</strong>epudiation (denied action -&gt; append-only audit logs),
+        <strong>I</strong>nformation Disclosure (stack trace/SQLi -&gt; generic errors + parameterized queries),
+        <strong>D</strong>enial of Service (login/search flood -&gt; rate limiting),
+        <strong>E</strong>levation of Privilege (IDOR/admin bypass -&gt; RBAC per endpoint).</li>
+      <li>Rank top 2–3 by likelihood x impact and state what breaks if skipped.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Experiment 3: Static Analysis (SAST) — Bandit / Semgrep</summary>
+    <ol>
+      <li>Make a small test file <code>vuln.py</code> with <code>eval()</code>, <code>subprocess.run(..., shell=True)</code>, hardcoded password, and string-formatted SQL.</li>
+      <li>Run <code>bandit -r .</code> (or <code>semgrep --config auto .</code>).</li>
+      <li>Note severity, confidence, line number, and CWE for 3 findings.</li>
+      <li>Fix them: <code>ast.literal_eval</code> / avoid <code>eval</code>, list args with <code>shell=False</code>, env var for secret, <code>?</code> placeholder in SQL.</li>
+      <li>Re-run the scan and show the findings disappear.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Experiment 4: Intercept &amp; Modify Traffic — Burp Suite</summary>
+    <ol>
+      <li>Start Burp Suite -&gt; <strong>Proxy</strong> -&gt; confirm listener on <code>127.0.0.1:8080</code>.</li>
+      <li>Open Burp's built-in browser (saves proxy + CA cert setup).</li>
+      <li>Visit target (DVWA or Juice Shop), turn <strong>Intercept is on</strong>, submit a form.</li>
+      <li>Edit a parameter (<code>id</code>, <code>price</code>, <code>role</code>), click <strong>Forward</strong>, turn intercept off.</li>
+      <li>Right-click request in <strong>HTTP history</strong> -&gt; <strong>Send to Repeater</strong> -&gt; tweak and click <strong>Send</strong> to compare status and body.</li>
+      <li>Fix: never trust client-supplied price, role, or object ID.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Experiment 5: Software Composition Analysis (SCA) — Trivy / pip-audit</summary>
+    <ol>
+      <li>Create <code>requirements.txt</code> (or <code>package.json</code>) with an older library version.</li>
+      <li>Run <code>trivy fs .</code> (or <code>pip-audit -r requirements.txt</code> / <code>npm audit</code>).</li>
+      <li>Record package name, installed version, CVE ID, severity, and fixed version.</li>
+      <li>Bump to the patched version and re-generate lockfile.</li>
+      <li>Re-run the scanner to confirm the CVE is gone.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Experiment 7: Dynamic Scan (DAST) — OWASP ZAP</summary>
+    <ol>
+      <li>Confirm target runs locally (<code>http://127.0.0.1/...</code>) — never scan external sites.</li>
+      <li>Open ZAP -&gt; <strong>Automated Scan</strong> -&gt; paste local URL.</li>
+      <li>Run <strong>Traditional Spider</strong> (add AJAX Spider if SPA), then <strong>Active Scan</strong>.</li>
+      <li>Open <strong>Alerts</strong> tab -&gt; inspect 1 High/Medium alert (URL, parameter, evidence).</li>
+      <li>Verify manually in browser/Repeater so you separate real bugs from false positives.</li>
+      <li>State fix (e.g. CSP, <code>HttpOnly</code>/<code>SameSite</code>, prepared statements).</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Experiment 8: Container / IaC Security Scan — Trivy</summary>
+    <ol>
+      <li>Create a weak <code>Dockerfile</code> (<code>FROM python:3.9</code>, no <code>USER</code>, hardcoded <code>ENV API_KEY=...</code>).</li>
+      <li>Run <code>trivy config .</code> for misconfigurations and <code>trivy image &lt;img:tag&gt;</code> for OS/package CVEs.</li>
+      <li>Harden: pinned slim base image, non-root <code>USER appuser</code>, remove hardcoded secret, drop unused packages.</li>
+      <li>Rebuild image, re-run both Trivy commands, and compare finding counts.</li>
+    </ol>
+  </details>
 </body>
 </html>
