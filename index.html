@@ -3,115 +3,316 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lab Notes</title>
+  <title>SAD Practical Complete Guide (DVWA Ubuntu)</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-    code, pre { background: #f4f4f5; padding: 0.15rem 0.35rem; border-radius: 4px; }
-    pre { padding: 0.75rem; overflow-x: auto; }
-    details { border: 1px solid #d4d4d8; border-radius: 6px; padding: 0.75rem 1rem; margin: 1rem 0; }
-    summary { font-weight: 700; cursor: pointer; }
-    h3 { margin: 1rem 0 0.35rem; font-size: 1rem; }
-    ol { margin: 0.25rem 0 0.75rem; padding-left: 1.35rem; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; color: #18181b; }
+    h1 { margin-bottom: 0.25rem; }
+    .sub { color: #52525b; margin-top: 0; }
+    #search { width: 100%; padding: 0.65rem 0.85rem; font-size: 1rem; border: 1px solid #a1a1aa; border-radius: 6px; margin: 0.75rem 0 1rem; box-sizing: border-box; }
+    code, pre { background: #f4f4f5; padding: 0.15rem 0.35rem; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 0.9em; }
+    pre { padding: 0.75rem; overflow-x: auto; border: 1px solid #e4e4e7; }
+    details { border: 1px solid #d4d4d8; border-radius: 8px; padding: 0.75rem 1rem; margin: 0.85rem 0; background: #fff; }
+    summary { font-weight: 700; cursor: pointer; font-size: 1.05rem; }
+    .qbox { background: #fafafa; border-left: 3px solid #2563eb; padding: 0.5rem 0.75rem; margin: 0.6rem 0; font-size: 0.92rem; }
+    .stride { background: #f0fdf4; border-left: 3px solid #16a34a; padding: 0.5rem 0.75rem; margin: 0.6rem 0; font-size: 0.92rem; }
+    ol, ul { margin: 0.3rem 0 0.75rem; padding-left: 1.35rem; }
+    table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid #d4d4d8; padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
+    th { background: #f4f4f5; }
   </style>
 </head>
 <body>
-  <h1>Practical Notes (Exps 1, 2, 3, 4, 5, 7, 8)</h1>
+  <h1>SAD Practical Lab — All Problem Statements (DVWA on Ubuntu)</h1>
+  <p class="sub">Covers all 47 exam problem statements: 11 DVWA exploits + STRIDE analysis + PHP source-code patching.</p>
+  <input id="search" type="search" placeholder="Filter by keyword (e.g., SQL, XSS, CSRF, upload, patch, STRIDE, IDOR, admin)..." oninput="filterCards(this.value)">
 
-  <details open>
-    <summary>Experiment 1: DVWA (Low Security)</summary>
-    <h3>Setup</h3>
+  <details open class="card">
+    <summary>0. Ubuntu Setup (Run First Before Every Problem Statement)</summary>
     <ol>
-      <li>Run <code>sudo systemctl start apache2 mariadb</code>.</li>
-      <li>Open <code>http://127.0.0.1/DVWA</code> -&gt; login <code>admin</code> / <code>password</code>.</li>
-      <li>If DB is missing/dirty: <code>http://127.0.0.1/DVWA/setup.php</code> -&gt; <strong>Create / Reset Database</strong>.</li>
-      <li><strong>DVWA Security</strong> -&gt; <strong>Low</strong> -&gt; <strong>Submit</strong>.</li>
-    </ol>
-    <h3>Modules</h3>
-    <ol>
-      <li><strong>SQLi:</strong> <code>1</code> then <code>1' OR '1'='1</code> (or <code>1' OR 1=1 #</code>) -&gt; prepared statements.</li>
-      <li><strong>Reflected XSS:</strong> <code>&lt;script&gt;alert('XSS')&lt;/script&gt;</code> -&gt; output encoding + CSP.</li>
-      <li><strong>Stored XSS:</strong> Guestbook message <code>&lt;script&gt;alert('stored xss')&lt;/script&gt;</code> (remove <code>maxlength</code> in DevTools if clipped) -&gt; reload -&gt; <strong>Clear Guestbook</strong>.</li>
-      <li><strong>Command Injection:</strong> <code>127.0.0.1</code> then <code>127.0.0.1 &amp;&amp; whoami</code> -&gt; avoid shell calls + IP allowlist.</li>
-      <li><strong>LFI:</strong> change <code>?page=file1.php</code> to <code>?page=/etc/passwd</code> -&gt; filename allowlist.</li>
-      <li><strong>File Upload:</strong> upload <code>shell.php</code> with <code>&lt;?php echo "&lt;h1&gt;File upload successfully&lt;/h1&gt;"; ?&gt;</code> -&gt; open <code>/DVWA/hackable/uploads/shell.php</code>.</li>
-      <li><strong>Brute Force:</strong> wrong passwords (no lockout), then <code>admin</code> / <code>password</code> -&gt; rate limit + MFA.</li>
-      <li><strong>CSRF:</strong> change password (no token), then set back to <code>password</code> -&gt; CSRF token + <code>SameSite</code>.</li>
-      <li><strong>Weak Session IDs:</strong> <code>F12</code> -&gt; Storage -&gt; Cookies -&gt; click <strong>Generate</strong> -&gt; sequential <code>dvwaSession</code> -&gt; CSPRNG + <code>HttpOnly</code>/<code>Secure</code>/<code>SameSite</code>.</li>
-      <li><strong>Blind SQLi:</strong> <code>1' AND 1=1#</code> (<code>exists</code>) vs <code>1' AND 1=2#</code> (<code>MISSING</code>).</li>
-      <li><strong>Authorisation Bypass:</strong> click <strong>Update</strong>, change URL <code>id</code> (e.g. <code>5</code> -&gt; <code>1</code>) -&gt; check session ownership server-side.</li>
+      <li>Open Ubuntu Terminal and start web + database services:
+        <pre>sudo systemctl start apache2 mariadb</pre>
+      </li>
+      <li>Open browser -&gt; go to <code>http://127.0.0.1/DVWA</code> -&gt; login with Username: <code>admin</code>, Password: <code>password</code>.</li>
+      <li>If database tables are missing or dirty: open <code>http://127.0.0.1/DVWA/setup.php</code> -&gt; click <strong>Create / Reset Database</strong> -&gt; log back in.</li>
+      <li>Click <strong>DVWA Security</strong> (left menu) -&gt; select <strong>Low</strong> -&gt; click <strong>Submit</strong> (confirm bottom status shows <code>Security Level: low</code>).</li>
     </ol>
   </details>
 
-  <details>
-    <summary>Experiment 2: Threat Modeling with STRIDE</summary>
+  <details class="card">
+    <summary>1. SQL Injection (User ID Field)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Inject malicious SQL into User ID field; compare normal User ID vs malicious payload; analyze response, assets, attack surface, STRIDE, risk impact, and mitigation.</div>
     <ol>
-      <li>Pick target app (e.g. login + profile + file upload web app).</li>
-      <li>Draw a 4-part DFD: External Entity (User), Process (Web App), Data Store (DB), Data Flow (HTTPS/SQL), plus Trust Boundaries.</li>
-      <li>Map one threat + mitigation per letter:
-        <strong>S</strong>poofing (credential stuffing -&gt; MFA),
-        <strong>T</strong>ampering (modified price/ID -&gt; server-side validation + HMAC),
-        <strong>R</strong>epudiation (denied action -&gt; append-only audit logs),
-        <strong>I</strong>nformation Disclosure (stack trace/SQLi -&gt; generic errors + parameterized queries),
-        <strong>D</strong>enial of Service (login/search flood -&gt; rate limiting),
-        <strong>E</strong>levation of Privilege (IDOR/admin bypass -&gt; RBAC per endpoint).</li>
-      <li>Rank top 2–3 by likelihood x impact and state what breaks if skipped.</li>
+      <li>Click <strong>SQL Injection</strong> in left menu.</li>
+      <li><strong>Normal Test:</strong> Enter <code>1</code> -&gt; click <strong>Submit</strong>. Output shows only <code>admin</code>'s First name and Surname.</li>
+      <li><strong>Attack Payload:</strong> Enter <code>1' OR '1'='1</code> (or <code>1' OR 1=1 #</code>) -&gt; click <strong>Submit</strong>. Output dumps all users in the database.</li>
+      <li><strong>Why it works:</strong> Backend runs <code>SELECT first_name, last_name FROM users WHERE user_id = '$id';</code> without escaping quotes.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> User database (credentials, PII) | <strong>Attack Surface:</strong> User ID input box (<code>id</code> GET parameter) | <strong>STRIDE:</strong> Information Disclosure, Tampering, Elevation of Privilege | <strong>Impact:</strong> Full DB dump, auth bypass | <strong>Mitigation:</strong> Prepared statements (parameterized queries) + numeric validation (<code>is_numeric</code>).
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>2. Reflected Cross-Site Scripting (XSS)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Inject malicious JS into user input field; observe alert box and HTML reflection; analyze assets, attack surface, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Click <strong>XSS (Reflected)</strong> in left menu.</li>
+      <li><strong>Normal Test:</strong> Enter <code>Vinay</code> -&gt; click <strong>Submit</strong>. Page prints <code>Hello Vinay</code>.</li>
+      <li><strong>Attack Payload:</strong> Enter <code>&lt;script&gt;alert('XSS')&lt;/script&gt;</code> -&gt; click <strong>Submit</strong>. Browser executes a popup alert box once.</li>
+      <li>Right-click page -&gt; <strong>View Page Source</strong> to show the raw <code>&lt;script&gt;</code> tag echoed inside <code>&lt;pre&gt;Hello ...&lt;/pre&gt;</code>.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> User session cookies, browser DOM | <strong>Attack Surface:</strong> Name input field (<code>name</code> URL parameter) | <strong>STRIDE:</strong> Spoofing, Information Disclosure, Tampering | <strong>Impact:</strong> Session hijacking via crafted phishing links | <strong>Mitigation:</strong> Context-aware output encoding (<code>htmlspecialchars()</code>) + Content Security Policy (CSP).
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>3. Stored Cross-Site Scripting (Stored XSS)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Inject malicious JS into Guestbook Name &amp; Message fields; verify persistence across page reloads; analyze assets, attack surface, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Click <strong>XSS (Stored)</strong> in left menu.</li>
+      <li>Enter Name: <code>test</code>.</li>
+      <li>In Message box, enter <code>&lt;script&gt;alert('stored xss')&lt;/script&gt;</code> (if browser blocks typing due to length limit, right-click Message box -&gt; <strong>Inspect</strong> -&gt; delete <code>maxlength="50"</code> -&gt; paste payload).</li>
+      <li>Click <strong>Sign Guestbook</strong> -&gt; alert fires immediately.</li>
+      <li>Press <code>F5</code> (refresh) or visit another tab and come back -&gt; alert fires automatically every time because the payload is saved in MariaDB.</li>
+      <li>Click <strong>Clear Guestbook</strong> when finished so popups stop blocking clicks.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> All visiting users' sessions, database integrity | <strong>Attack Surface:</strong> Guestbook Name &amp; Message form inputs | <strong>STRIDE:</strong> Spoofing, Tampering, Information Disclosure | <strong>Impact:</strong> Wormable account takeover for every visitor without phishing links | <strong>Mitigation:</strong> Output encoding on render (<code>htmlspecialchars()</code>) + CSP header + input sanitization.
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>4. Command Injection (IP Address Field)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Enter valid IP followed by OS commands (e.g., <code>127.0.0.1 &amp;&amp; whoami</code>); analyze OS execution, assets, attack surface, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Click <strong>Command Injection</strong> in left menu.</li>
+      <li><strong>Normal Test:</strong> Enter <code>127.0.0.1</code> -&gt; click <strong>Submit</strong>. Normal ping output appears.</li>
+      <li><strong>Attack Payload:</strong> Enter <code>127.0.0.1 &amp;&amp; whoami</code> -&gt; click <strong>Submit</strong>. Output prints ping followed by <code>www-data</code>.</li>
+      <li>Additional proofs if examiner asks: <code>127.0.0.1 ; pwd</code>, <code>127.0.0.1 | ls -la</code>, <code>127.0.0.1 &amp;&amp; uname -a</code>.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> Ubuntu OS, web server files, config secrets | <strong>Attack Surface:</strong> IP Address input box passed to <code>shell_exec()</code> | <strong>STRIDE:</strong> Elevation of Privilege, Tampering, Information Disclosure, DoS | <strong>Impact:</strong> Remote Code Execution (RCE) on server | <strong>Mitigation:</strong> Avoid shell commands; strictly validate IP format (<code>filter_var($ip, FILTER_VALIDATE_IP)</code>).
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>5. Local File Inclusion (LFI)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Modify URL <code>page=</code> parameter to access restricted local server files like <code>/etc/passwd</code>; analyze file handling, assets, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Click <strong>File Inclusion</strong> in left menu -&gt; click <code>file1.php</code> so URL becomes <code>http://127.0.0.1/DVWA/vulnerabilities/fi/?page=file1.php</code>.</li>
+      <li>In browser address bar, replace <code>file1.php</code> with <code>/etc/passwd</code>:
+        <pre>http://127.0.0.1/DVWA/vulnerabilities/fi/?page=/etc/passwd</pre>
+      </li>
+      <li>Press <strong>Enter</strong> -&gt; Linux system user accounts from <code>/etc/passwd</code> print on screen.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> Server OS files (<code>/etc/passwd</code>), source code, logs | <strong>Attack Surface:</strong> URL <code>page</code> GET parameter passed to PHP <code>include()</code> | <strong>STRIDE:</strong> Information Disclosure | <strong>Impact:</strong> Exposure of server configuration and credentials | <strong>Mitigation:</strong> Strict allowlist mapping (<code>switch/case</code> for <code>file1.php</code>, <code>file2.php</code>, <code>file3.php</code> only).
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>6. Unrestricted File Upload</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Prepare and upload a test PHP script through File Upload module; verify upload confirmation and execute it via server-side upload path; analyze assets, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>In Ubuntu Terminal, create a test PHP payload file:
+        <pre>echo '&lt;?php echo "&lt;h1&gt;File upload successfully&lt;/h1&gt;"; system("whoami"); ?&gt;' &gt; ~/shell.php</pre>
+      </li>
+      <li>In DVWA, click <strong>Upload</strong> (left menu) -&gt; click <strong>Browse</strong> -&gt; select <code>shell.php</code> -&gt; click <strong>Upload</strong>.</li>
+      <li>Note the displayed upload path (<code>../../hackable/uploads/shell.php</code>).</li>
+      <li>Open a new browser tab and visit:
+        <pre>http://127.0.0.1/DVWA/hackable/uploads/shell.php</pre>
+      </li>
+      <li>Confirm the heading and server username execute directly on the server.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> Web server filesystem, OS shell, application source | <strong>Attack Surface:</strong> File Upload form &amp; public <code>/hackable/uploads/</code> folder | <strong>STRIDE:</strong> Elevation of Privilege, Tampering, DoS | <strong>Impact:</strong> Full server takeover via web shell | <strong>Mitigation:</strong> Strict extension + MIME allowlist, rename files randomly, store outside web root, disable PHP execution in upload folder.
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>7. Brute Force Authentication</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Attempt multiple password guesses for a valid username; examine response to failed vs valid logins; analyze assets, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Click <strong>Brute Force</strong> in left menu.</li>
+      <li>Enter Username: <code>admin</code> and wrong passwords (<code>123456</code>, <code>admin123</code>, <code>qwerty</code>) 5+ times. Observe: no account lockout, CAPTCHA, or delay occurs.</li>
+      <li>Enter Username: <code>admin</code>, Password: <code>password</code> -&gt; click <strong>Login</strong> -&gt; succeeds immediately with <em>Welcome to the password protected area admin</em>.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> User &amp; admin accounts | <strong>Attack Surface:</strong> Login form (<code>username</code> &amp; <code>password</code> fields) | <strong>STRIDE:</strong> Spoofing, Elevation of Privilege | <strong>Impact:</strong> Automated credential compromise | <strong>Mitigation:</strong> Account lockout / exponential backoff, rate limiting, strong password policy, MFA.
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>8. Cross-Site Request Forgery (CSRF — Including Crafted HTML Page)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Exploit password-change without user verification AND create a crafted external HTML page that changes the logged-in admin's password silently; analyze assets, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Ensure you are logged into DVWA as <code>admin</code>.</li>
+      <li>Click <strong>CSRF</strong> in left menu to see how the password change works via GET parameters (<code>password_new</code>, <code>password_conf</code>, <code>Change=Change</code>).</li>
+      <li><strong>Crafted HTML Exploit (Asked in Exam):</strong> In Ubuntu Terminal, create an external malicious page:
+        <pre>cat &lt;&lt; 'EOF' &gt; ~/csrf_attack.html
+&lt;!doctype html&gt;
+&lt;html&gt;&lt;body&gt;
+  &lt;h2&gt;Free Gift Claim Page&lt;/h2&gt;
+  &lt;img src="http://127.0.0.1/DVWA/vulnerabilities/csrf/?password_new=hacked123&amp;password_conf=hacked123&amp;Change=Change" width="0" height="0"&gt;
+&lt;/body&gt;&lt;/html&gt;
+EOF</pre>
+      </li>
+      <li>Open <code>~/csrf_attack.html</code> in the same browser where <code>admin</code> is logged into DVWA.</li>
+      <li>Go back to DVWA -&gt; click <strong>Logout</strong> -&gt; try logging in with <code>admin</code> / <code>password</code> (fails!) -&gt; log in with <code>admin</code> / <code>hacked123</code> (succeeds!).</li>
+      <li><strong>Cleanup:</strong> Change password back to <code>password</code> in the CSRF tab so DVWA stays usable.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> Admin account credentials, authenticated browser session | <strong>Attack Surface:</strong> Password-change endpoint accepting GET requests without token | <strong>STRIDE:</strong> Spoofing, Tampering, Elevation of Privilege | <strong>Impact:</strong> Silent admin account takeover | <strong>Mitigation:</strong> Unpredictable anti-CSRF token per session + <code>SameSite=Strict</code> cookie + require current password + use POST.
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>9. Weak Session IDs</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Generate multiple session IDs; inspect <code>dvwaSession</code> cookie in Developer Tools; identify sequential pattern; analyze assets, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Click <strong>Weak Session IDs</strong> in left menu.</li>
+      <li>Press <code>F12</code> (or <code>Ctrl+Shift+I</code>) -&gt; open <strong>Storage</strong> (Firefox) or <strong>Application</strong> (Chrome) -&gt; expand <strong>Cookies</strong> -&gt; click <code>http://127.0.0.1</code>.</li>
+      <li>Click the <strong>Generate</strong> button on the webpage 4–5 times.</li>
+      <li>Watch the <code>dvwaSession</code> cookie value: it increments predictably as <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code>, <code>5</code>.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> Active user sessions | <strong>Attack Surface:</strong> <code>dvwaSession</code> HTTP cookie | <strong>STRIDE:</strong> Spoofing, Elevation of Privilege | <strong>Impact:</strong> Session prediction and session hijacking | <strong>Mitigation:</strong> Cryptographically secure random IDs (CSPRNG, &ge;128 bits), regenerate on login, set <code>HttpOnly</code>, <code>Secure</code>, and <code>SameSite</code> flags.
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>10. Blind SQL Injection</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Inject conditional SQL queries into User ID field; compare TRUE vs FALSE responses without displayed DB rows; analyze assets, STRIDE, impact, and mitigation.</div>
+    <ol>
+      <li>Click <strong>SQL Injection (Blind)</strong> in left menu.</li>
+      <li><strong>TRUE Condition:</strong> Enter <code>1' AND 1=1#</code> -&gt; click <strong>Submit</strong>. Output prints: <code>User ID exists in the database.</code></li>
+      <li><strong>FALSE Condition:</strong> Enter <code>1' AND 1=2#</code> -&gt; click <strong>Submit</strong>. Output prints: <code>User ID is MISSING from the database.</code></li>
+      <li><strong>Boolean Inference Proof:</strong> Enter <code>1' AND LENGTH(database())=4#</code> -&gt; prints <code>exists</code> (proving DB name <code>dvwa</code> has 4 letters without printing it).</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> Database schema and sensitive records | <strong>Attack Surface:</strong> User ID input field | <strong>STRIDE:</strong> Information Disclosure | <strong>Impact:</strong> Bit-by-bit data extraction even when query output is hidden | <strong>Mitigation:</strong> Prepared statements (parameterized queries) + strict integer casting.
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>11. Authorization Bypass (IDOR &amp; Forced Browsing)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Both variants in PDF: (A) Manipulate User ID parameter to access/modify another user's record (IDOR), AND (B) Log in as Admin vs normal user, note hidden admin module, and access it directly by URL.</div>
+    <h3>Method A: IDOR via User ID Parameter</h3>
+    <ol>
+      <li>Click <strong>Authorisation Bypass</strong> (or edit user profile/ID link if shown) -&gt; click <strong>Update</strong> on a user record.</li>
+      <li>Look at the URL parameter (e.g., <code>?id=5</code>) and change it to <code>?id=1</code> or <code>?id=3</code>.</li>
+      <li>Press <strong>Enter</strong> -&gt; another user's data loads or updates without an ownership check.</li>
+    </ol>
+    <h3>Method B: Admin vs Normal User Role Bypass (Explicitly in PDF Page 7 &amp; 9)</h3>
+    <ol>
+      <li>While logged in as <code>admin</code>, open <strong>Authorisation Bypass</strong> (or admin-only URL like <code>http://127.0.0.1/DVWA/vulnerabilities/authbypass/</code>) and copy the exact URL.</li>
+      <li>Click <strong>Logout</strong> -&gt; log in as a standard user (e.g., <code>gordonb</code> / <code>abc123</code> or <code>1337</code> / <code>charley</code>). Notice the restricted module is hidden from the menu.</li>
+      <li>Paste the copied admin URL directly into the browser address bar and press <strong>Enter</strong> -&gt; the restricted page opens for the normal user because the server only hid the menu link instead of checking the user's role on the endpoint.</li>
+    </ol>
+    <div class="stride">
+      <strong>Assets:</strong> Admin functions, other users' private records | <strong>Attack Surface:</strong> URL <code>id</code> parameter &amp; unguarded admin endpoints | <strong>STRIDE:</strong> Elevation of Privilege, Information Disclosure, Tampering | <strong>Impact:</strong> Unauthorized viewing/editing of user records &amp; admin privilege abuse | <strong>Mitigation:</strong> Enforce server-side Role-Based Access Control (RBAC) and session ownership checks on every request.
+    </div>
+  </details>
+
+  <details open class="card">
+    <summary>12. PHP Source Code Patching (SQLi &amp; Reflected XSS — Pages 9–11)</summary>
+    <div class="qbox"><strong>Exam Questions Covered:</strong> Inspect &amp; modify DVWA PHP source code for (A) SQL Injection using input validation, prepared statements, and <code>htmlspecialchars()</code>, and (B) Reflected XSS using CSP header + <code>htmlspecialchars()</code>; compare before vs after.</div>
+
+    <h3>Part A: Patch SQL Injection Source Code</h3>
+    <ol>
+      <li>Open Ubuntu Terminal and backup + inspect the vulnerable file:
+        <pre>sudo cp /var/www/html/DVWA/vulnerabilities/sqli/source/low.php ~/sqli_low.php.bak
+cat /var/www/html/DVWA/vulnerabilities/sqli/source/low.php</pre>
+      </li>
+      <li><strong>Why it is vulnerable:</strong> <code>$id = $_REQUEST['id'];</code> is concatenated directly into <code>$query = "SELECT first_name, last_name FROM users WHERE user_id = '$id';";</code>.</li>
+      <li>Overwrite <code>low.php</code> with input validation + prepared statement + <code>htmlspecialchars()</code>:
+        <pre>sudo tee /var/www/html/DVWA/vulnerabilities/sqli/source/low.php &gt; /dev/null &lt;&lt; 'EOF'
+&lt;?php
+if (isset($_REQUEST['Submit'])) {
+    $id = $_REQUEST['id'];
+
+    // 1. Input Validation: allow digits only
+    if (!ctype_digit($id)) {
+        $html .= '&lt;pre&gt;Invalid User ID. Numeric value required.&lt;/pre&gt;';
+    } else {
+        // 2. Prepared Statement (Parameterized Query)
+        $stmt = $GLOBALS["___mysqli_ston"]-&gt;prepare("SELECT first_name, last_name FROM users WHERE user_id = ?");
+        $stmt-&gt;bind_param("i", $id);
+        $stmt-&gt;execute();
+        $result = $stmt-&gt;get_result();
+
+        while ($row = $result-&gt;fetch_assoc()) {
+            // 3. Output Encoding
+            $first = htmlspecialchars($row["first_name"], ENT_QUOTES, 'UTF-8');
+            $last  = htmlspecialchars($row["last_name"], ENT_QUOTES, 'UTF-8');
+            $html .= "&lt;pre&gt;ID: " . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . "&lt;br /&gt;First name: {$first}&lt;br /&gt;Surname: {$last}&lt;/pre&gt;";
+        }
+        $stmt-&gt;close();
+    }
+}
+?&gt;
+EOF</pre>
+      </li>
+      <li><strong>Verify Before vs After:</strong> Go to <strong>SQL Injection</strong> (Low) -&gt; enter <code>1</code> (returns <code>admin</code>) -&gt; enter <code>1' OR '1'='1</code> (blocked with <code>Invalid User ID. Numeric value required.</code>; zero rows leaked).</li>
+    </ol>
+
+    <h3>Part B: Patch Reflected XSS Source Code (CSP + Output Encoding)</h3>
+    <ol>
+      <li>Backup and inspect the vulnerable Reflected XSS file:
+        <pre>sudo cp /var/www/html/DVWA/vulnerabilities/xss_r/source/low.php ~/xss_r_low.php.bak
+cat /var/www/html/DVWA/vulnerabilities/xss_r/source/low.php</pre>
+      </li>
+      <li><strong>Why it is vulnerable:</strong> <code>$html .= '&lt;pre&gt;Hello ' . $_GET['name'] . '&lt;/pre&gt;';</code> echoes raw user input into HTML without encoding or CSP restrictions.</li>
+      <li>Overwrite <code>low.php</code> with a CSP header + <code>htmlspecialchars()</code> output encoding:
+        <pre>sudo tee /var/www/html/DVWA/vulnerabilities/xss_r/source/low.php &gt; /dev/null &lt;&lt; 'EOF'
+&lt;?php
+// 1. Content Security Policy (CSP) header blocking inline/unauthorized scripts
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none';");
+
+if (array_key_exists("name", $_GET) &amp;&amp; $_GET['name'] != NULL) {
+    // 2. Context-aware Output Encoding
+    $safe_name = htmlspecialchars($_GET['name'], ENT_QUOTES, 'UTF-8');
+    $html .= '&lt;pre&gt;Hello ' . $safe_name . '&lt;/pre&gt;';
+}
+?&gt;
+EOF</pre>
+      </li>
+      <li><strong>Verify Before vs After:</strong> Go to <strong>XSS (Reflected)</strong> (Low) -&gt; enter <code>Vinay</code> (prints <code>Hello Vinay</code>) -&gt; enter <code>&lt;script&gt;alert('XSS')&lt;/script&gt;</code> (no popup executes; browser prints the literal text <code>Hello &lt;script&gt;alert('XSS')&lt;/script&gt;</code>).</li>
     </ol>
   </details>
 
-  <details>
-    <summary>Experiment 3: Static Analysis (SAST) — Bandit / Semgrep</summary>
-    <ol>
-      <li>Make a small test file <code>vuln.py</code> with <code>eval()</code>, <code>subprocess.run(..., shell=True)</code>, hardcoded password, and string-formatted SQL.</li>
-      <li>Run <code>bandit -r .</code> (or <code>semgrep --config auto .</code>).</li>
-      <li>Note severity, confidence, line number, and CWE for 3 findings.</li>
-      <li>Fix them: <code>ast.literal_eval</code> / avoid <code>eval</code>, list args with <code>shell=False</code>, env var for secret, <code>?</code> placeholder in SQL.</li>
-      <li>Re-run the scan and show the findings disappear.</li>
-    </ol>
+  <details class="card">
+    <summary>13. Quick Reference: STRIDE + One-Line Viva Answers</summary>
+    <table>
+      <thead>
+        <tr><th>Vulnerability</th><th>STRIDE</th><th>One-Line Viva Answer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>SQL Injection</td><td>Info Disclosure, Tampering, EoP</td><td>User input is glued into SQL (<code>1' OR '1'='1</code>) to dump data; fix with prepared statements.</td></tr>
+        <tr><td>Reflected XSS</td><td>Spoofing, Info Disclosure</td><td>Script bounces back once in the response via a crafted link; fix with <code>htmlspecialchars()</code> + CSP.</td></tr>
+        <tr><td>Stored XSS</td><td>Spoofing, Tampering, Info Disclosure</td><td>Script saves in the DB (guestbook) and hits every visitor on reload; fix with output encoding + CSP.</td></tr>
+        <tr><td>Command Injection</td><td>EoP, Tampering, DoS</td><td>Input runs OS commands (<code>127.0.0.1 &amp;&amp; whoami</code>) in shell; fix by avoiding shell calls + IP validation.</td></tr>
+        <tr><td>Local File Inclusion</td><td>Info Disclosure</td><td>URL <code>page=</code> loads server files (<code>/etc/passwd</code>); fix with a strict filename allowlist.</td></tr>
+        <tr><td>File Upload</td><td>EoP, Tampering</td><td>Uploaded <code>.php</code> file executes on server; fix with extension/MIME allowlist, rename, and no-exec folder.</td></tr>
+        <tr><td>Brute Force</td><td>Spoofing, EoP</td><td>Unlimited login guesses work because there is no lockout; fix with rate limiting and MFA.</td></tr>
+        <tr><td>CSRF</td><td>Spoofing, Tampering, EoP</td><td>External HTML forces logged-in admin's browser to change password; fix with CSRF token + <code>SameSite</code>.</td></tr>
+        <tr><td>Weak Session IDs</td><td>Spoofing, EoP</td><td><code>dvwaSession</code> counts <code>1, 2, 3</code> predictably; fix with CSPRNG IDs + <code>HttpOnly</code>/<code>Secure</code> flags.</td></tr>
+        <tr><td>Blind SQLi</td><td>Info Disclosure</td><td>Infers DB facts from TRUE/FALSE responses (<code>1' AND 1=1#</code> vs <code>1=2#</code>); fix with prepared statements.</td></tr>
+        <tr><td>AuthZ Bypass / IDOR</td><td>EoP, Info Disclosure, Tampering</td><td>Changing URL <code>id</code> or visiting hidden admin URL works without server role/ownership checks.</td></tr>
+      </tbody>
+    </table>
   </details>
 
-  <details>
-    <summary>Experiment 4: Intercept &amp; Modify Traffic — Burp Suite</summary>
-    <ol>
-      <li>Start Burp Suite -&gt; <strong>Proxy</strong> -&gt; confirm listener on <code>127.0.0.1:8080</code>.</li>
-      <li>Open Burp's built-in browser (saves proxy + CA cert setup).</li>
-      <li>Visit target (DVWA or Juice Shop), turn <strong>Intercept is on</strong>, submit a form.</li>
-      <li>Edit a parameter (<code>id</code>, <code>price</code>, <code>role</code>), click <strong>Forward</strong>, turn intercept off.</li>
-      <li>Right-click request in <strong>HTTP history</strong> -&gt; <strong>Send to Repeater</strong> -&gt; tweak and click <strong>Send</strong> to compare status and body.</li>
-      <li>Fix: never trust client-supplied price, role, or object ID.</li>
-    </ol>
-  </details>
-
-  <details>
-    <summary>Experiment 5: Software Composition Analysis (SCA) — Trivy / pip-audit</summary>
-    <ol>
-      <li>Create <code>requirements.txt</code> (or <code>package.json</code>) with an older library version.</li>
-      <li>Run <code>trivy fs .</code> (or <code>pip-audit -r requirements.txt</code> / <code>npm audit</code>).</li>
-      <li>Record package name, installed version, CVE ID, severity, and fixed version.</li>
-      <li>Bump to the patched version and re-generate lockfile.</li>
-      <li>Re-run the scanner to confirm the CVE is gone.</li>
-    </ol>
-  </details>
-
-  <details>
-    <summary>Experiment 7: Dynamic Scan (DAST) — OWASP ZAP</summary>
-    <ol>
-      <li>Confirm target runs locally (<code>http://127.0.0.1/...</code>) — never scan external sites.</li>
-      <li>Open ZAP -&gt; <strong>Automated Scan</strong> -&gt; paste local URL.</li>
-      <li>Run <strong>Traditional Spider</strong> (add AJAX Spider if SPA), then <strong>Active Scan</strong>.</li>
-      <li>Open <strong>Alerts</strong> tab -&gt; inspect 1 High/Medium alert (URL, parameter, evidence).</li>
-      <li>Verify manually in browser/Repeater so you separate real bugs from false positives.</li>
-      <li>State fix (e.g. CSP, <code>HttpOnly</code>/<code>SameSite</code>, prepared statements).</li>
-    </ol>
-  </details>
-
-  <details>
-    <summary>Experiment 8: Container / IaC Security Scan — Trivy</summary>
-    <ol>
-      <li>Create a weak <code>Dockerfile</code> (<code>FROM python:3.9</code>, no <code>USER</code>, hardcoded <code>ENV API_KEY=...</code>).</li>
-      <li>Run <code>trivy config .</code> for misconfigurations and <code>trivy image &lt;img:tag&gt;</code> for OS/package CVEs.</li>
-      <li>Harden: pinned slim base image, non-root <code>USER appuser</code>, remove hardcoded secret, drop unused packages.</li>
-      <li>Rebuild image, re-run both Trivy commands, and compare finding counts.</li>
-    </ol>
-  </details>
+  <script>
+    function filterCards(q) {
+      q = q.toLowerCase().trim();
+      document.querySelectorAll('.card').forEach(card => {
+        const match = !q || card.textContent.toLowerCase().includes(q);
+        card.style.display = match ? '' : 'none';
+        if (q && match) card.open = true;
+      });
+    }
+  </script>
 </body>
 </html>
